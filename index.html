@@ -1,10 +1,13 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Organiza turnos rotativos y genera tu cronograma en PNG."><title>My Shift</title>
-<style>
-:root{color:#412c43;background:#fff6fa;font:16px/1.5 system-ui,sans-serif;--rose:#9c3767;--border:#ead5e3}
-*{box-sizing:border-box}body{margin:0}main{width:min(960px,calc(100% - 28px));margin:24px auto 44px}.hero{background:#f9dce9;border:1px solid var(--border);border-radius:24px;padding:clamp(20px,5vw,42px);margin-bottom:18px}.eyebrow{font-weight:800;color:#822d57;letter-spacing:.12em;font-size:.78rem;margin:0}.hero h1{margin:4px 0;font-size:clamp(2.4rem,7vw,4rem);line-height:1.05;font-family:Georgia,serif}.hero p:last-child{margin-bottom:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.panel{padding:18px;background:white;border:1px solid var(--border);border-radius:17px;min-width:0}h2{font-size:1.33rem;margin:0 0 8px}p{margin:7px 0 14px}.muted{color:#6a5269;font-size:.92rem}label,legend{font-weight:650}select,button,a.btn{font:inherit;min-height:44px;border:1px solid #b998b0;border-radius:9px;background:white;color:inherit;padding:8px 10px}select{width:100%;display:block;margin-top:3px}button,a.btn{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-weight:750}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #9c3767;outline-offset:3px}.primary{background:#8d305e;color:white;border-color:#8d305e}.btn[hidden],[hidden]{display:none!important}.row,.clock{display:grid;grid-template-columns:1fr 1fr;gap:9px}.row{margin-bottom:12px}fieldset{min-width:0;border:1px solid var(--border);border-radius:12px;margin:0 0 10px;padding:9px}.clock label{font-size:.9rem}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.days{list-style:none;margin:0;padding:0}.days li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid var(--border);padding:8px 0}.days li span{display:block}.days li button{font-size:.9rem}.state-work{color:#7e2f58}.state-free{color:#25634c}.week-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;padding:12px;background:#fff1f7;border:1px solid var(--border);border-radius:12px}.week-summary strong,.week-summary span{display:block}.week-summary strong{font-size:1.1rem;color:#713554}.week-summary span{font-size:.76rem;color:#6a5269}.history{margin-top:14px}.history select{margin-bottom:10px}#status{min-height:1.5em;margin:9px 0 0;color:#70244b}.preview{margin-top:14px}.preview img{display:block;width:min(100%,540px);height:auto;margin:0 auto;border-radius:12px}.preview a{margin-top:10px}@media(max-width:660px){.grid{grid-template-columns:1fr}}
-</style></head><body><main>
+<link rel="stylesheet" href="/styles.css"></head><body><main>
 <header class="hero"><p class="eyebrow">MI SEMANA, A MI RITMO</p><h1>My Shift</h1><p>Organiza tu horario con selectores. No tienes que escribir ni subir la foto del trabajo.</p></header>
-<div class="grid"><section class="panel"><h2>Organizar semana</h2>
+<section id="auth-panel" class="panel account-panel" aria-labelledby="auth-title">
+<h2 id="auth-title">Tu espacio privado</h2><p class="muted">Inicia sesión o crea tu cuenta. Tus turnos e imágenes se guardan en tu propia cuenta.</p>
+<form id="auth-form"><label id="identifier-label">Usuario o correo<input id="identifier" required maxlength="254" autocomplete="username" spellcheck="false"></label><label>Contraseña<input id="password" type="password" required maxlength="128" autocomplete="current-password"></label>
+<p class="muted">Para crear una cuenta usa una contraseña de al menos 12 caracteres.</p><div class="actions"><button type="submit" id="login" class="primary" disabled>Iniciar sesión</button><button type="button" id="signup" disabled>Crear cuenta</button></div><div class="actions"><button type="button" id="recover" hidden>Olvidé mi contraseña</button><button type="button" id="resend" hidden>Reenviar confirmación</button></div></form><p id="auth-message" class="auth-message" role="status">Comprobando la conexión…</p></section>
+<div id="private-app" hidden><section id="account-tools" class="panel account-tools">
+<div class="account-bar"><span id="account-name"></span><button type="button" id="logout">Cerrar sesión</button></div>
+<p class="sync" id="sync-status" role="status">Historial privado</p><div class="actions"><button type="button" id="retry" hidden>Reintentar guardado</button><button type="button" id="backup">Descargar respaldo</button><button type="button" id="import-old" hidden>Importar datos anteriores</button><button type="button" id="refresh-account" hidden>Recargar cuenta</button></div></section><div class="grid"><section class="panel"><h2>Organizar semana</h2>
 <label>Semana<select id="week"></select></label><p class="muted">Escoge la semana y toca un día para editarlo. Los cambios válidos se guardan al cambiar de día.</p>
 <form id="form"><div class="row"><label>Día<select id="day"></select></label><label>Estado<select id="kind"><option value="">Sin registrar</option><option value="work">Trabajo</option><option value="free">Libre</option></select></label></div>
 <div id="hours" hidden><fieldset><legend>Entrada</legend><div class="clock"><label>Hora<select id="inHour"></select></label><label>Minuto<select id="inMin"></select></label></div></fieldset>
@@ -14,132 +17,6 @@
 <p id="status" role="status"></p></section>
 <section class="panel"><h2>Vista semanal</h2><div id="weekSummary" class="week-summary" aria-live="polite"></div><ul id="days" class="days"></ul></section></div>
 <section class="panel preview" id="preview" hidden><h2>Tu cronograma en imagen</h2><img id="picture" alt="Cronograma semanal ilustrado"><a id="download" class="btn primary">Descargar PNG</a></section>
-<section class="panel history"><h2>Historial</h2><p class="muted">Cada cronograma que guardes queda aquí, en este navegador. Si borras los datos del navegador, conserva tus PNG como respaldo.</p>
-<label>Versiones guardadas<select id="history"></select></label><button type="button" id="open">Ver imagen guardada</button></section></main>
-<script>
-"use strict";
-const $ = id => document.getElementById(id), key = "mis-turnos-v1";
-const names = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
-const pad = n => String(n).padStart(2,"0");
-const dateKey = d => [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join("-");
-const fromKey = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d,12); };
-const plus = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
-const now = new Date(), monday = plus(now,-((now.getDay()+6)%7));
-const short = new Intl.DateTimeFormat("es-PA",{day:"numeric",month:"short",year:"numeric"});
-const summary = k => short.format(fromKey(k)) + " al " + short.format(plus(fromKey(k),6));
-const ctime = t => { const h=Number(t.slice(0,2)); return (h%12||12)+":"+t.slice(3)+(h<12?" a. m.":" p. m."); };
-let state = { drafts:{}, history:[] };
-try { const s = JSON.parse(localStorage.getItem(key)||"null"); if(s?.drafts && Array.isArray(s.history)) state=s; } catch {}
-function option(select,value,label){ const o=new Option(label,value); $(select).append(o); }
-function persist(){ try{localStorage.setItem(key,JSON.stringify(state));return true;}catch{return false;} }
-for(let i=-52;i<=52;i++){const d=dateKey(plus(monday,7*i));option("week",d,summary(d));}
-$("week").value=dateKey(monday);
-names.forEach((n,i)=>option("day",String(i),n));
-for(const part of ["in","out"]){option(part+"Hour","","Seleccionar");option(part+"Min","","Seleccionar");
-for(let h=0;h<24;h++)option(part+"Hour",pad(h),(h%12||12)+(h<12?" a. m.":" p. m."));
-for(let m=0;m<60;m++)option(part+"Min",pad(m),pad(m));}
-const week = () => $("week").value;
-const day = () => $("day").value;
-const days = () => state.drafts[week()] || {};
-const readTime = p => [$ (p+"Hour").value,$(p+"Min").value].join(":");
-// Recordamos qué día está visible mientras se editan los selectores.
-// Un cambio de semana/día guarda primero el borrador previo si es válido.
-let editingWeek=week(),editingDay=day(),dirty=false;
-function loadDay(){
- editingWeek=week();editingDay=day();dirty=false;
- const row=days()[day()] || {};
- $("kind").value=row.kind||""; $("hours").hidden=row.kind!=="work";
- for(const [p,value] of [["in",row.start],["out",row.end]]){
-  $(p+"Hour").value=value?.slice(0,2)||"";$(p+"Min").value=value?.slice(3)||"";
- }
- $("next").value=row.next?"1":"0";
-}
-function note(s){$("status").textContent=s;}
-function textFor(row){return row?.kind==="work"?ctime(row.start)+" a "+ctime(row.end)+(row.next?" (+1 día)":""):row?.kind==="free"?"Libre":"Sin registrar";}
-// Totaliza solamente los días registrados: los turnos nocturnos cuentan
-// el tiempo hasta la salida del día siguiente, sin descontar descansos.
-const toMinutes = t => Number(t.slice(0,2))*60+Number(t.slice(3));
-function weeklyTotals(rows){
- const list=Object.values(rows||{}), worked=list.filter(r=>r.kind==="work"), free=list.filter(r=>r.kind==="free");
- return {worked:worked.length,free:free.length,minutes:worked.reduce((n,r)=>n+toMinutes(r.end)-toMinutes(r.start)+(r.next?1440:0),0)};
-}
-const durationText = m => Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"");
-function renderTotals(){
- const t=weeklyTotals(days()); $("weekSummary").replaceChildren();
- for(const [value,label] of [[durationText(t.minutes),"Horas previstas"],[String(t.worked),"Días de trabajo"],[String(t.free),"Días libres"]]){
-  const cell=document.createElement("div"),strong=document.createElement("strong"),caption=document.createElement("span");
-  strong.textContent=value;caption.textContent=label;cell.append(strong,caption);$("weekSummary").append(cell);
- }
-}
-function render(){
- renderTotals();
- $("days").replaceChildren();
- names.forEach((name,i)=>{
-  const row=days()[i]; const li=document.createElement("li"), left=document.createElement("div"), title=document.createElement("strong");
-  title.textContent=name+" "+plus(fromKey(week()),i).getDate();
-  const detail=document.createElement("span"); detail.textContent=textFor(row); detail.className="state-"+(row?.kind||"empty");
-  const btn=document.createElement("button"); btn.type="button";btn.textContent="Editar";btn.setAttribute("aria-label","Editar "+name);
-  btn.onclick=()=>{if(navigate(week(),String(i)))$("kind").focus();};
-  left.append(title,detail);li.append(left,btn);$("days").append(li);
- });
-}
-function navigate(nextWeek,nextDay){
- // Cambiar los selectores temporalmente al día que sigue en el formulario.
- $("week").value=editingWeek;$("day").value=editingDay;
- if(dirty){
-  if(!applyDay()){note($("status").textContent+" Corrige el turno antes de cambiar de día.");return false;}
-  if(!persist()){note("No se pudo guardar el borrador. Conserva esta pestaña y descarga tu cronograma.");return false;}
- }
- $("week").value=nextWeek;$("day").value=nextDay;loadDay();render();note("");return true;
-}
-$("week").onchange=()=>navigate(week(),day());
-$("day").onchange=()=>navigate(week(),day());
-$("form").addEventListener("change",e=>{if(e.target.id!=="day")dirty=true;});
-$("kind").onchange=()=>{$("hours").hidden=$("kind").value!=="work";};
-function applyDay(){
- const kind=$("kind").value, start=readTime("in"),end=readTime("out"),next=$("next").value==="1";
- if(kind==="work"){
-  if(!/^\d{2}:\d{2}$/.test(start)||!/^\d{2}:\d{2}$/.test(end)){note("Selecciona la hora y el minuto de entrada y salida.");return false;}
-  if((!next && end<=start)||(next && end>=start)){note("Revisa la salida: elige «Al día siguiente» solo si pasa medianoche y el turno dura menos de 24 horas.");return false;}
- }
- const copy={...days()}; if(!kind)delete copy[day()]; else copy[day()]=kind==="work"?{kind,start,end,next}:{kind};
- state.drafts[week()]=copy;
- dirty=false;render(); return true;
-}
-$("form").onsubmit=e=>{e.preventDefault();if(applyDay())note(persist()?"Día aplicado a la semana.":"Día aplicado, pero el navegador no lo pudo guardar.");};
-function makeImage(entry){
- const c=document.createElement("canvas");c.width=900;c.height=1070;
- const ctx=c.getContext("2d");
- const rounded=(x,y,w,h,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();};
- const text=(s,x,y,f,color="#442840")=>{ctx.font=f;ctx.fillStyle=color;ctx.textBaseline="middle";ctx.fillText(s,x,y);};
- rounded(0,0,900,1070,0,"#fff5fa");rounded(36,34,828,182,28,"#f6d2e3");
- text("MI SEMANA, A MI RITMO",70,80,"bold 23px system-ui","#8a375e"); text("Mi cronograma",66,137,"bold 60px Georgia");text(summary(entry.week),70,183,"24px system-ui");
- names.forEach((n,i)=>{const y=238+i*108,row=entry.days[i];rounded(36,y,828,94,18,row?.kind==="free"?"#e5f5ec":"#ffffff");
- text(n+" "+plus(fromKey(entry.week),i).getDate(),63,y+47,"bold 28px system-ui");
- text(textFor(row),340,y+47,"26px system-ui",row?.kind==="free"?"#25634c":"#713554");});
- const totals=weeklyTotals(entry.days);
- text("Total: "+durationText(totals.minutes)+" · "+totals.worked+" trabajo · "+totals.free+" libre",50,1027,"22px system-ui","#79556e");
- return c.toDataURL("image/png");
-}
-function preview(entry){
- const image=makeImage(entry);$("picture").src=image;$("download").href=image;
- $("download").download="cronograma-"+entry.week+".png";$("preview").hidden=false;
-}
-function history(){
- $("history").replaceChildren();
- if(!state.history.length) option("history","","Aún no hay cronogramas guardados");
- state.history.forEach((entry,i)=>option("history",String(i),summary(entry.week)+" · "+new Date(entry.saved).toLocaleString("es-PA")));
- $("open").disabled=!state.history.length;
-}
-$("save").onclick=()=>{
- if(!applyDay())return;
- if(!Object.keys(days()).length){note("Registra al menos un día antes de guardar.");return;}
- const entry={week:week(),days:JSON.parse(JSON.stringify(days())),saved:new Date().toISOString()};
- state.history.unshift(entry);
- const ok=persist();if(!ok)state.history.shift();
- history();preview(entry);
- note(ok?"Cronograma guardado en Historial. Tu PNG está listo.":"PNG listo, pero no se pudo guardar en el historial de este navegador.");
-};
-$("open").onclick=()=>{const entry=state.history[Number($("history").value)];if(entry){preview(entry);$("preview").scrollIntoView({block:"nearest"});}};
-loadDay();render();history();
-</script></body></html>
+<section class="panel history"><h2>Historial</h2><p class="muted">Cada cronograma guardado pertenece a tu cuenta. Puedes acceder desde otro dispositivo cuando inicies sesión.</p>
+<label>Versiones guardadas<select id="history"></select></label><button type="button" id="open">Ver imagen guardada</button></section></div></main>
+<script src="/app.js" defer></script></body></html>
