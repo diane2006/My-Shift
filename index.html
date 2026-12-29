@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Organiza turnos rotativos y genera tu cronograma en PNG."><title>My Shift</title>
 <style>
 :root{color:#412c43;background:#fff6fa;font:16px/1.5 system-ui,sans-serif;--rose:#9c3767;--border:#ead5e3}
-*{box-sizing:border-box}body{margin:0}main{width:min(960px,calc(100% - 28px));margin:24px auto 44px}.hero{background:#f9dce9;border:1px solid var(--border);border-radius:24px;padding:clamp(20px,5vw,42px);margin-bottom:18px}.eyebrow{font-weight:800;color:#822d57;letter-spacing:.12em;font-size:.78rem;margin:0}.hero h1{margin:4px 0;font-size:clamp(2.4rem,7vw,4rem);line-height:1.05;font-family:Georgia,serif}.hero p:last-child{margin-bottom:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.panel{padding:18px;background:white;border:1px solid var(--border);border-radius:17px;min-width:0}h2{font-size:1.33rem;margin:0 0 8px}p{margin:7px 0 14px}.muted{color:#6a5269;font-size:.92rem}label,legend{font-weight:650}select,button,a.btn{font:inherit;min-height:44px;border:1px solid #b998b0;border-radius:9px;background:white;color:inherit;padding:8px 10px}select{width:100%;display:block;margin-top:3px}button,a.btn{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-weight:750}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #9c3767;outline-offset:3px}.primary{background:#8d305e;color:white;border-color:#8d305e}.btn[hidden],[hidden]{display:none!important}.row,.clock{display:grid;grid-template-columns:1fr 1fr;gap:9px}.row{margin-bottom:12px}fieldset{min-width:0;border:1px solid var(--border);border-radius:12px;margin:0 0 10px;padding:9px}.clock label{font-size:.9rem}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.days{list-style:none;margin:0;padding:0}.days li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid var(--border);padding:8px 0}.days li span{display:block}.days li button{font-size:.9rem}.state-work{color:#7e2f58}.state-free{color:#25634c}.history{margin-top:14px}.history select{margin-bottom:10px}#status{min-height:1.5em;margin:9px 0 0;color:#70244b}.preview{margin-top:14px}.preview img{display:block;width:min(100%,540px);height:auto;margin:0 auto;border-radius:12px}.preview a{margin-top:10px}@media(max-width:660px){.grid{grid-template-columns:1fr}}
+*{box-sizing:border-box}body{margin:0}main{width:min(960px,calc(100% - 28px));margin:24px auto 44px}.hero{background:#f9dce9;border:1px solid var(--border);border-radius:24px;padding:clamp(20px,5vw,42px);margin-bottom:18px}.eyebrow{font-weight:800;color:#822d57;letter-spacing:.12em;font-size:.78rem;margin:0}.hero h1{margin:4px 0;font-size:clamp(2.4rem,7vw,4rem);line-height:1.05;font-family:Georgia,serif}.hero p:last-child{margin-bottom:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.panel{padding:18px;background:white;border:1px solid var(--border);border-radius:17px;min-width:0}h2{font-size:1.33rem;margin:0 0 8px}p{margin:7px 0 14px}.muted{color:#6a5269;font-size:.92rem}label,legend{font-weight:650}select,button,a.btn{font:inherit;min-height:44px;border:1px solid #b998b0;border-radius:9px;background:white;color:inherit;padding:8px 10px}select{width:100%;display:block;margin-top:3px}button,a.btn{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-weight:750}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #9c3767;outline-offset:3px}.primary{background:#8d305e;color:white;border-color:#8d305e}.btn[hidden],[hidden]{display:none!important}.row,.clock{display:grid;grid-template-columns:1fr 1fr;gap:9px}.row{margin-bottom:12px}fieldset{min-width:0;border:1px solid var(--border);border-radius:12px;margin:0 0 10px;padding:9px}.clock label{font-size:.9rem}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.days{list-style:none;margin:0;padding:0}.days li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid var(--border);padding:8px 0}.days li span{display:block}.days li button{font-size:.9rem}.state-work{color:#7e2f58}.state-free{color:#25634c}.week-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;padding:12px;background:#fff1f7;border:1px solid var(--border);border-radius:12px}.week-summary strong,.week-summary span{display:block}.week-summary strong{font-size:1.1rem;color:#713554}.week-summary span{font-size:.76rem;color:#6a5269}.history{margin-top:14px}.history select{margin-bottom:10px}#status{min-height:1.5em;margin:9px 0 0;color:#70244b}.preview{margin-top:14px}.preview img{display:block;width:min(100%,540px);height:auto;margin:0 auto;border-radius:12px}.preview a{margin-top:10px}@media(max-width:660px){.grid{grid-template-columns:1fr}}
 </style></head><body><main>
 <header class="hero"><p class="eyebrow">MI SEMANA, A MI RITMO</p><h1>My Shift</h1><p>Organiza tu horario con selectores. No tienes que escribir ni subir la foto del trabajo.</p></header>
 <div class="grid"><section class="panel"><h2>Organizar semana</h2>
@@ -12,7 +12,7 @@
 <label>¿Cuándo termina?<select id="next"><option value="0">El mismo día</option><option value="1">Al día siguiente</option></select></label></div>
 <div class="actions"><button type="submit">Aplicar al día</button><button type="button" id="save" class="primary">Guardar cronograma</button></div></form>
 <p id="status" role="status"></p></section>
-<section class="panel"><h2>Vista semanal</h2><ul id="days" class="days"></ul></section></div>
+<section class="panel"><h2>Vista semanal</h2><div id="weekSummary" class="week-summary" aria-live="polite"></div><ul id="days" class="days"></ul></section></div>
 <section class="panel preview" id="preview" hidden><h2>Tu cronograma en imagen</h2><img id="picture" alt="Cronograma semanal ilustrado"><a id="download" class="btn primary">Descargar PNG</a></section>
 <section class="panel history"><h2>Historial</h2><p class="muted">Cada cronograma que guardes queda aquí, en este navegador. Si borras los datos del navegador, conserva tus PNG como respaldo.</p>
 <label>Versiones guardadas<select id="history"></select></label><button type="button" id="open">Ver imagen guardada</button></section></main>
@@ -52,7 +52,23 @@ function loadDay(){
 }
 function note(s){$("status").textContent=s;}
 function textFor(row){return row?.kind==="work"?ctime(row.start)+" a "+ctime(row.end)+(row.next?" (+1 día)":""):row?.kind==="free"?"Libre":"Sin registrar";}
+// Totaliza solamente los días registrados: los turnos nocturnos cuentan
+// el tiempo hasta la salida del día siguiente, sin descontar descansos.
+const toMinutes = t => Number(t.slice(0,2))*60+Number(t.slice(3));
+function weeklyTotals(rows){
+ const list=Object.values(rows||{}), worked=list.filter(r=>r.kind==="work"), free=list.filter(r=>r.kind==="free");
+ return {worked:worked.length,free:free.length,minutes:worked.reduce((n,r)=>n+toMinutes(r.end)-toMinutes(r.start)+(r.next?1440:0),0)};
+}
+const durationText = m => Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"");
+function renderTotals(){
+ const t=weeklyTotals(days()); $("weekSummary").replaceChildren();
+ for(const [value,label] of [[durationText(t.minutes),"Horas previstas"],[String(t.worked),"Días de trabajo"],[String(t.free),"Días libres"]]){
+  const cell=document.createElement("div"),strong=document.createElement("strong"),caption=document.createElement("span");
+  strong.textContent=value;caption.textContent=label;cell.append(strong,caption);$("weekSummary").append(cell);
+ }
+}
 function render(){
+ renderTotals();
  $("days").replaceChildren();
  names.forEach((name,i)=>{
   const row=days()[i]; const li=document.createElement("li"), left=document.createElement("div"), title=document.createElement("strong");
@@ -87,7 +103,8 @@ function makeImage(entry){
  names.forEach((n,i)=>{const y=238+i*108,row=entry.days[i];rounded(36,y,828,94,18,row?.kind==="free"?"#e5f5ec":"#ffffff");
  text(n+" "+plus(fromKey(entry.week),i).getDate(),63,y+47,"bold 28px system-ui");
  text(textFor(row),340,y+47,"26px system-ui",row?.kind==="free"?"#25634c":"#713554");});
- text("My Shift  ·  Horario personal",50,1027,"22px system-ui","#79556e");
+ const totals=weeklyTotals(entry.days);
+ text("Total: "+durationText(totals.minutes)+" · "+totals.worked+" trabajo · "+totals.free+" libre",50,1027,"22px system-ui","#79556e");
  return c.toDataURL("image/png");
 }
 function preview(entry){
