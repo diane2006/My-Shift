@@ -5,7 +5,7 @@
 </style></head><body><main>
 <header class="hero"><p class="eyebrow">MI SEMANA, A MI RITMO</p><h1>My Shift</h1><p>Organiza tu horario con selectores. No tienes que escribir ni subir la foto del trabajo.</p></header>
 <div class="grid"><section class="panel"><h2>Organizar semana</h2>
-<label>Semana<select id="week"></select></label><p class="muted">Escoge la semana y toca un día para editarlo.</p>
+<label>Semana<select id="week"></select></label><p class="muted">Escoge la semana y toca un día para editarlo. Los cambios válidos se guardan al cambiar de día.</p>
 <form id="form"><div class="row"><label>Día<select id="day"></select></label><label>Estado<select id="kind"><option value="">Sin registrar</option><option value="work">Trabajo</option><option value="free">Libre</option></select></label></div>
 <div id="hours" hidden><fieldset><legend>Entrada</legend><div class="clock"><label>Hora<select id="inHour"></select></label><label>Minuto<select id="inMin"></select></label></div></fieldset>
 <fieldset><legend>Salida</legend><div class="clock"><label>Hora<select id="outHour"></select></label><label>Minuto<select id="outMin"></select></label></div></fieldset>
@@ -42,7 +42,11 @@ const week = () => $("week").value;
 const day = () => $("day").value;
 const days = () => state.drafts[week()] || {};
 const readTime = p => [$ (p+"Hour").value,$(p+"Min").value].join(":");
+// Recordamos qué día está visible mientras se editan los selectores.
+// Un cambio de semana/día guarda primero el borrador previo si es válido.
+let editingWeek=week(),editingDay=day(),dirty=false;
 function loadDay(){
+ editingWeek=week();editingDay=day();dirty=false;
  const row=days()[day()] || {};
  $("kind").value=row.kind||""; $("hours").hidden=row.kind!=="work";
  for(const [p,value] of [["in",row.start],["out",row.end]]){
@@ -75,12 +79,22 @@ function render(){
   title.textContent=name+" "+plus(fromKey(week()),i).getDate();
   const detail=document.createElement("span"); detail.textContent=textFor(row); detail.className="state-"+(row?.kind||"empty");
   const btn=document.createElement("button"); btn.type="button";btn.textContent="Editar";btn.setAttribute("aria-label","Editar "+name);
-  btn.onclick=()=>{$("day").value=String(i);loadDay();$("kind").focus();};
+  btn.onclick=()=>{if(navigate(week(),String(i)))$("kind").focus();};
   left.append(title,detail);li.append(left,btn);$("days").append(li);
  });
 }
-$("week").onchange=()=>{loadDay();render();note("");};
-$("day").onchange=loadDay;
+function navigate(nextWeek,nextDay){
+ // Cambiar los selectores temporalmente al día que sigue en el formulario.
+ $("week").value=editingWeek;$("day").value=editingDay;
+ if(dirty){
+  if(!applyDay()){note($("status").textContent+" Corrige el turno antes de cambiar de día.");return false;}
+  if(!persist()){note("No se pudo guardar el borrador. Conserva esta pestaña y descarga tu cronograma.");return false;}
+ }
+ $("week").value=nextWeek;$("day").value=nextDay;loadDay();render();note("");return true;
+}
+$("week").onchange=()=>navigate(week(),day());
+$("day").onchange=()=>navigate(week(),day());
+$("form").addEventListener("change",e=>{if(e.target.id!=="day")dirty=true;});
 $("kind").onchange=()=>{$("hours").hidden=$("kind").value!=="work";};
 function applyDay(){
  const kind=$("kind").value, start=readTime("in"),end=readTime("out"),next=$("next").value==="1";
@@ -90,7 +104,7 @@ function applyDay(){
  }
  const copy={...days()}; if(!kind)delete copy[day()]; else copy[day()]=kind==="work"?{kind,start,end,next}:{kind};
  state.drafts[week()]=copy;
- render(); return true;
+ dirty=false;render(); return true;
 }
 $("form").onsubmit=e=>{e.preventDefault();if(applyDay())note(persist()?"Día aplicado a la semana.":"Día aplicado, pero el navegador no lo pudo guardar.");};
 function makeImage(entry){
