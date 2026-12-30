@@ -12,57 +12,109 @@ const summary = k => short.format(fromKey(k)) + " al " + short.format(plus(fromK
 const ctime = t => { const h=Number(t.slice(0,2)); return (h%12||12)+":"+t.slice(3)+(h<12?" a. m.":" p. m."); };
 let state = { drafts:{}, history:[] };
 let user=null, version=0, epoch=0, queue=Promise.resolve(), pending=false, blocked=false, accountMode="email";
+// Unsynced schedules survive only in this open tab; never expose them to a different account.
+let heldDraft=null;
+const canonical=value=>JSON.stringify(value,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+window.addEventListener("beforeunload",e=>{if(pending||heldDraft||dirty){e.preventDefault();e.returnValue="";}});
+const plainObject=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+const hasSchedules=s=>s.history.length>0||Object.values(s.drafts).some(rows=>Object.keys(rows).length>0);
+function validLegacy(s){
+ if(!plainObject(s)||Object.keys(s).sort().join(",")!=="drafts,history"||!plainObject(s.drafts)||!Array.isArray(s.history))return false;
+ if(new TextEncoder().encode(JSON.stringify(s)).length>480000)return false;
+ const validWeek=k=>typeof k==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&dateKey(fromKey(k))===k&&fromKey(k).getDay()===1;
+ const validTime=t=>typeof t==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+ const validRows=rows=>plainObject(rows)&&Object.entries(rows).every(([k,r])=>/^[0-6]$/.test(k)&&plainObject(r)&&(
+  r.kind==="free"?Object.keys(r).length===1:r.kind==="work"&&Object.keys(r).sort().join(",")==="end,kind,next,start"&&
+  typeof r.next==="boolean"&&validTime(r.start)&&validTime(r.end)&&(r.next?r.end<r.start:r.end>r.start)));
+ return Object.entries(s.drafts).every(([k,rows])=>validWeek(k)&&validRows(rows))&&
+ s.history.every(e=>plainObject(e)&&Object.keys(e).sort().join(",")==="days,saved,week"&&validWeek(e.week)&&validRows(e.days)&&typeof e.saved==="string"&&e.saved.length<=35&&!isNaN(Date.parse(e.saved)));
+}
+function legacySchedule(){
+ try{const old=JSON.parse(localStorage.getItem(legacyKey)||"null");return validLegacy(old)&&hasSchedules(old)?old:null;}catch{return null;}
+}
+function updateLegacyHint(){
+ const old=user&&legacySchedule(),canImport=!!old&&!hasSchedules(state);
+ $("legacy-hint").hidden=!old;$("import-old").hidden=!canImport;
+ if(old)$("legacy-hint").textContent=canImport?"Hay horarios anteriores guardados en este navegador. Si son tuyos, impórtalos antes de crear un nuevo cronograma. Se conservará la copia original.":"Hay horarios anteriores en este navegador. Tu cuenta ya tiene cronogramas, así que no los sobrescribiremos.";
+}
 const message=text=>$("auth-message").textContent=text;
 function syncStatus(text,error=false){$("sync-status").textContent=text;$("sync-status").dataset.error=String(error);$("retry").hidden=!error||blocked;$("refresh-account").hidden=!blocked;}
 async function api(op,params={}){
  const init=op==="session"?{method:"GET"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op,...params})};
- const response=await fetch("/api/account",{...init,credentials:"same-origin",cache:"no-store"});
+ let response;try{response=await fetch("/api/account",{...init,credentials:"same-origin",cache:"no-store"});}catch{throw new Error("No pudimos conectarnos. Comprueba tu conexión e inténtalo de nuevo.");}
  let body;try{body=await response.json()}catch{throw Object.assign(new Error("No se pudo conectar con la cuenta."),{status:response.status});}
  if(!response.ok)throw Object.assign(new Error(body.error||"No se pudo completar la solicitud."),{status:response.status});return body;
 }
 function setupMode(mode){accountMode=mode==="username"?"username":"email";const label=$("identifier-label");label.firstChild.textContent=accountMode==="username"?"Usuario":"Correo electrónico";$("identifier").type=accountMode==="username"?"text":"email";$("identifier").maxLength=accountMode==="username"?24:254;
  $("identifier").placeholder=accountMode==="username"?"3–24 caracteres, letras y números":"tu@correo.com";$("recover").hidden=$("resend").hidden=accountMode!=="email";
 }
-function erase(){epoch++;user=null;pending=false;blocked=false;state={drafts:{},history:[]};version=0;queue=Promise.resolve();$("private-app").hidden=true;$("auth-panel").hidden=false;$("account-name").textContent="";$("picture").removeAttribute("src");$("download").removeAttribute("href");$("preview").hidden=true;$("password").value="";$("identifier").value="";$("login").disabled=false;$("signup").disabled=false;loadDay();render();history();}
+function erase({preserve=false}={}){if(!preserve)heldDraft=null;epoch++;user=null;pending=false;blocked=false;state={drafts:{},history:[]};version=0;queue=Promise.resolve();$("private-app").hidden=true;$("auth-panel").hidden=false;$("account-name").textContent="";$("picture").removeAttribute("src");$("download").removeAttribute("href");$("preview").hidden=true;$("password").value="";$("identifier").value="";$("login").disabled=false;$("signup").disabled=false;loadDay();render();history();note("");$("sync-status").textContent="";$("discard-draft").hidden=!heldDraft;}
+function expire(){
+ if(user&&(pending||dirty)){
+  const fields=dirty?Object.fromEntries(["week","day","kind","inHour","inMin","outHour","outMin","next"].map(id=>[id,$(id).value])):null;
+  heldDraft={owner:user.id,revision:version,state:JSON.parse(JSON.stringify(state)),fields};
+ }
+ erase({preserve:true});message(heldDraft?"Tu sesión expiró. Hay horarios sin sincronizar. Mantén esta pestaña abierta e inicia sesión con la misma cuenta para recuperarlos. Si la cierras, podrías perderlos.":"Tu sesión expiró. Vuelve a iniciar sesión.");
+}
 function hydrate(data){
+ const held=heldDraft;heldDraft=null;
  epoch++;user=data.user;state=data.state||{drafts:{},history:[]};version=data.revision||0;queue=Promise.resolve();pending=false;blocked=false;
  $("account-name").textContent=user.name;$("auth-panel").hidden=true;$("private-app").hidden=false;$("password").value="";$("identifier").value="";$("preview").hidden=true;$("picture").removeAttribute("src");$("download").removeAttribute("href");
  syncStatus("Cuenta privada · cambios sincronizados");
- try{$("import-old").hidden=!localStorage.getItem(legacyKey)}catch{$("import-old").hidden=true}
+ updateLegacyHint();
  loadDay();render();history();
+ $("discard-draft").hidden=true;
+ if(held&&held.owner===user.id&&canonical(held.state)!==canonical(state)){
+  const conflict=held.revision!==version;
+  state=held.state;pending=true;blocked=conflict;loadDay();render();history();
+  if(state.history.length)preview(state.history[0]);
+  if(conflict)syncStatus("Recuperamos tus cambios de esta pestaña, pero tu cuenta cambió en otro dispositivo. Descarga el respaldo antes de recargar; no se sobrescribirán tus datos.",true);
+  else persist();
+ }
+ if(held&&held.owner===user.id&&held.fields){
+  $("week").value=held.fields.week;$("day").value=held.fields.day;loadDay();
+  for(const [id,value] of Object.entries(held.fields))$(id).value=value;
+  $("hours").hidden=$("kind").value!=="work";dirty=true;
+  note("Recuperamos también el día que estabas editando. Revisa los selectores y aplícalo.");
+ }
 }
+$("discard-draft").onclick=()=>{if(heldDraft&&confirm("Se descartarán los cambios sin sincronizar de esta pestaña. ¿Continuar?")){heldDraft=null;$("discard-draft").hidden=true;message("Puedes iniciar sesión con otra cuenta.");}};
 async function login(op){
+ if(heldDraft&&op==="signup"){message("Antes de crear otra cuenta, recupera o descarta los cambios pendientes.");return;}
  $("login").disabled=$("signup").disabled=true;message(op==="signup"?"Creando cuenta…":"Iniciando sesión…");
- try{const data=await api(op,{identifier:$("identifier").value,password:$("password").value});$("password").value="";if(data.confirm){message(data.message);return;}hydrate(data);message("");}
+ try{const data=await api(op,{identifier:$("identifier").value,password:$("password").value});$("password").value="";if(data.confirm){message(data.message);return;}if(heldDraft&&data.user?.id!==heldDraft.owner){
+  // A valid login with the wrong account must not receive the old tab's schedule.
+  await api("logout");$("password").value="";message("Esa no es la cuenta de los cambios pendientes. Inicia sesión con la cuenta original o descarta esos cambios.");return;
+ }hydrate(data);message("");}
  catch(e){message(e.message||"No se pudo conectar.");}finally{$("login").disabled=$("signup").disabled=false;}
 }
 $("auth-form").onsubmit=e=>{e.preventDefault();login("login");};
 async function requestMail(op){if(!$("identifier").reportValidity())return;message("Solicitando correo…");$("recover").disabled=$("resend").disabled=true;try{const d=await api(op,{identifier:$("identifier").value});message(d.message);}catch(e){message(e.message);}finally{$("recover").disabled=$("resend").disabled=false;}}
 $("recover").onclick=()=>requestMail("recover");$("resend").onclick=()=>requestMail("resend");$("signup").onclick=()=>{if($("auth-form").reportValidity())login("signup");};
-$("logout").onclick=async()=>{if(pending&&!confirm("Todavía hay cambios por sincronizar. ¿Cerrar sesión de todas formas?"))return;$("logout").disabled=true;
+$("logout").onclick=async()=>{if((pending||dirty)&&!confirm("Todavía hay cambios sin sincronizar. Cerrar sesión puede descartarlos. ¿Continuar?"))return;$("logout").disabled=true;
  try{await queue.catch(()=>{});await api("logout");erase();message("Sesión cerrada.");}catch(e){syncStatus("No se pudo cerrar sesión. Inténtalo de nuevo.",true);}finally{$("logout").disabled=false;}
 };
 $("backup").onclick=()=>{if(!user)return;const url=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="my-shift-respaldo.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $("retry").onclick=()=>persist();
-$("refresh-account").onclick=async()=>{if(!confirm("Recargar descartará los cambios que no se hayan sincronizado. Descarga el respaldo primero."))return;try{const d=await api("session");if(d.user)hydrate(d);else erase();}catch(e){syncStatus(e.message,true);}};
-$("import-old").onclick=()=>{if(!user)return;if(Object.keys(state.drafts).length||state.history.length){syncStatus("Tu cuenta ya tiene horarios. No sobrescribiré tus datos.",true);return;}
+$("refresh-account").onclick=async()=>{if(!confirm("Recargar descartará los cambios que no se hayan sincronizado. Descarga el respaldo primero."))return;try{const d=await api("session");if(d.user&&d.user.id===user?.id)hydrate(d);else expire();}catch(e){syncStatus(e.message,true);}};
+$("import-old").onclick=()=>{if(!user)return;if(hasSchedules(state)||dirty||blocked){$("legacy-hint").textContent="Tu cuenta ya tiene cambios o un horario en edición. No sobrescribiré tus datos.";return;}
  if(!confirm("Importa los datos anteriores solo si te pertenecen. Se copiarán a tu cuenta y se conservará el original en el navegador."))return;
- try{const old=JSON.parse(localStorage.getItem(legacyKey)||"null");if(!old||typeof old.drafts!=="object"||!Array.isArray(old.history))throw new Error();state=old;loadDay();render();history();persist();}catch{syncStatus("No se encontró un historial válido para importar.",true);}
+ try{const old=legacySchedule();if(!old)throw new Error();state=old;loadDay();render();history();persist();$("legacy-hint").textContent="Horarios anteriores copiados a esta pestaña. Espera la confirmación de sincronización; la copia original se conserva.";}catch{$("legacy-hint").textContent="No se encontró un historial válido para importar.";}
 };
 function option(select,value,label){ const o=new Option(label,value); $(select).append(o); }
 let saveCounter=0;
 function persist(){
  if(!user||blocked)return false;
- const snapshot=JSON.parse(JSON.stringify(state)),mine=epoch,seq=++saveCounter;pending=true;
+ const snapshot=JSON.parse(JSON.stringify(state)),mine=epoch,owner=user.id,seq=++saveCounter;pending=true;
  syncStatus("Guardando en tu cuenta…");
  queue=queue.catch(()=>{}).then(async()=>{
   if(mine!==epoch||!user||blocked)return;
-  try{const result=await api("save",{state:snapshot,revision:version});if(mine!==epoch)return;version=result.revision;
-   if(seq===saveCounter){pending=false;syncStatus("Cambios sincronizados en tu cuenta.");}
+  try{const result=await api("save",{state:snapshot,revision:version,owner});if(mine!==epoch)return;version=result.revision;
+   if(seq===saveCounter){pending=false;syncStatus("Cambios sincronizados en tu cuenta.");if(!$("preview").hidden)note("Tu PNG está listo y el historial está sincronizado.");}
   }catch(e){if(mine!==epoch)return;
-   if(e.status===401){erase();message("Tu sesión expiró. Vuelve a iniciar sesión.");return;}
+   if(e.status===401){expire();return;}
    if(e.status===409)blocked=true;
-   pending=true;syncStatus(e.message||"No se pudo sincronizar. Reintenta o descarga un respaldo.",true);
+   pending=true;syncStatus((e.message||"No se pudo sincronizar.")+" Conserva esta pestaña abierta y reintenta o descarga un respaldo.",true);if(!$("preview").hidden)note("PNG listo; historial todavía sin sincronizar.");
   }
  });return true;
 }
@@ -106,7 +158,7 @@ function renderTotals(){
  }
 }
 function render(){
- renderTotals();
+ updateLegacyHint();renderTotals();
  $("days").replaceChildren();
  names.forEach((name,i)=>{
   const row=days()[i]; const li=document.createElement("li"), left=document.createElement("div"), title=document.createElement("strong");
@@ -137,7 +189,7 @@ function applyDay(){
   if((!next && end<=start)||(next && end>=start)){note("Revisa la salida: elige «Al día siguiente» solo si pasa medianoche y el turno dura menos de 24 horas.");return false;}
  }
  const copy={...days()}; if(!kind)delete copy[day()]; else copy[day()]=kind==="work"?{kind,start,end,next}:{kind};
- state.drafts[week()]=copy;
+ if(Object.keys(copy).length)state.drafts[week()]=copy;else delete state.drafts[week()];
  dirty=false;render(); return true;
 }
 $("form").onsubmit=e=>{e.preventDefault();if(applyDay())note(persist()?"Día aplicado.":"Día aplicado, pero no se pudo enviar a tu cuenta.");};
