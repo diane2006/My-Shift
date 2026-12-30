@@ -93,8 +93,8 @@ export default async function handler(req,res){
    if(op==='reset-password'){
     const changed=await sb.auth.updateUser({password});
     if(changed.error){await sb.auth.signOut({scope:'local'});clear(res);return reply(res,400,{error:'No pudimos cambiar la contraseña. Solicita otro enlace y usa una contraseña nueva y fuerte.'});}
-    const out=await sb.auth.signOut({scope:'global'});clear(res);
-    return reply(res,200,{message:out.error?'Contraseña cambiada. Es posible que una sesión anterior siga activa hasta vencer.':'Contraseña actualizada. Cerramos las sesiones anteriores; inicia sesión con la nueva contraseña.'});
+    await sb.auth.signOut({scope:'global'});clear(res);
+    return reply(res,200,{message:'Contraseña actualizada. Inicia sesión con la nueva contraseña. Otras sesiones podrían seguir activas hasta que caduquen.'});
    }
    await sb.auth.signOut({scope:'local'});clear(res);
    return reply(res,200,{message:'Correo confirmado. Ya puedes iniciar sesión.'});
@@ -109,7 +109,9 @@ export default async function handler(req,res){
   }
   if(!user)return authFail(res);
   if(op!=='save')return bad(res);
-  const {state,revision}=req.body||{};
+  const {state,revision,owner}=req.body||{};
+  // A stale tab must not save its old schedule under another account's new cookie.
+  if(owner!==user.id)return authFail(res);
   if(!Number.isSafeInteger(revision)||revision<0||!validState(state))return reply(res,400,{error:'El historial supera el tamaño admitido o contiene datos no válidos. Conserva un respaldo.'});
   const row={state,revision:revision+1,updated_at:new Date().toISOString()};
   const result=revision===0?await sb.from('myshift_schedules').insert({user_id:user.id,...row}).select('revision').maybeSingle():await sb.from('myshift_schedules').update(row).eq('user_id',user.id).eq('revision',revision).select('revision').maybeSingle();
