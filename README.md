@@ -11,5 +11,3 @@ Los horarios se almacenan únicamente en el navegador (localStorage), no en un s
 ## Tecnologías
 HTML, CSS, JavaScript y Canvas. Sitio estático compatible con Vercel.
 
-## Desarrollo
-Las mejoras se proponen en ramas independientes y pull requests que se verifican antes de integrarse a `main`.
